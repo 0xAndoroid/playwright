@@ -232,6 +232,21 @@ test('session reopen with different config', async ({ cli, server }, testInfo) =
   }
 });
 
+test('snapshot ignores an upstream daemon in the same workspace', async ({ cli, server }, testInfo) => {
+  test.skip(process.platform !== 'linux', 'Uses XDG_CACHE_HOME to isolate the default cache');
+  const cache = testInfo.outputPath('cache');
+  const env = { PWTEST_DAEMON_SESSION_DIR: path.join(cache, 'ms-playwright', 'daemon') };
+  await cli('open', server.HELLO_WORLD, { env });
+  try {
+    const snapshot = await cli('snapshot', { env: { PWTEST_DAEMON_SESSION_DIR: '', XDG_CACHE_HOME: cache } });
+    expect(snapshot.exitCode).toBe(1);
+    expect(snapshot.output).not.toContain('Hello, world!');
+    expect((await cli('snapshot', { env })).inlineSnapshot).toContain('Hello, world!');
+  } finally {
+    await cli('close', { env });
+  }
+});
+
 test('workspace isolation - sessions in different workspaces are isolated', async ({ cli, server }, testInfo) => {
   // Create two separate workspaces with their own daemon dirs
   const workspace1 = testInfo.outputPath('workspace1');

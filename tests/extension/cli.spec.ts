@@ -27,8 +27,10 @@ test('attach --extension', async ({ user, cli, browserWithExtension, server }) =
 
   {
     const { output } = await attached;
-    expect(output).toContain(`### Page`);
-    expect(output).toContain(`- Page URL: about:blank`);
+    expect(output).toBe([
+      '### Session `chromium` created, attached to `chromium`.',
+      'Run commands with: playwright-cli -s=chromium <command>',
+    ].join('\n'));
   }
 
   // Without a profile directory, the connect page opens in the Default profile.
@@ -107,6 +109,8 @@ test('attach --extension --no-tab-group leaves the tab where the user has it', a
   });
   await user.allow(await connectPage, { tabs: ['Alpha'] });
 
-  expect((await attached).output).toContain(`- Page Title: Alpha`);
+  expect((await attached).output).not.toContain('### Page');
+  const { output } = await cli(['-s=chromium', 'snapshot']);
+  expect(output).toContain(`- Page Title: Alpha`);
   expect(await user.tab('Alpha')).toEqual({ group: 'My tabs', badge: '✓' });
 });

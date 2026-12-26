@@ -22,7 +22,8 @@ import { ChildProcess, spawn } from 'child_process';
 import { chromium } from 'playwright';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { test as baseTest, expect, mcpServerPath, formatLog } from './fixtures';
+import { expect, mcpServerPath, formatLog } from './fixtures';
+import { test as baseTest } from './cli-fixtures';
 import { inheritAndCleanEnv } from '../config/utils';
 
 import type { Config } from '../../packages/playwright-core/src/tools/mcp/config.d';
@@ -684,9 +685,10 @@ test('http transport isolated: one idle timer per client', { annotation: { type:
   });
 });
 
-test('http transport isolated clients share one connection to the remote endpoint', async ({ serverEndpoint, server, wsEndpoint, mcpBrowser }) => {
+test('http transport isolated clients share one connection to the remote endpoint', async ({ serverEndpoint, server, boundBrowser, cliEnv, mcpBrowser }) => {
   test.skip(mcpBrowser !== 'chromium', 'Run only on the chromium project; the remote server connection is browser-agnostic.');
-  const { url, stderr } = await serverEndpoint({ args: ['--isolated', `--endpoint=${wsEndpoint}`] });
+  expect(boundBrowser.contexts()).toHaveLength(0);
+  const { url, stderr } = await serverEndpoint({ args: ['--isolated', '--endpoint=default'], env: cliEnv });
 
   const client1 = await connectClient(url, 'test1');
   const client2 = await connectClient(url, 'test2');

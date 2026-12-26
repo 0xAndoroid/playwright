@@ -77,8 +77,8 @@ const attach = declareCommand({
     ['no-tab-group']: z.boolean().optional().describe('With --extension, do not put the tabs of the session into a tab group.'),
     ['idle-timeout']: numberArg.optional().describe('Detach after this many milliseconds without a command. Attached browsers are never detached by default.'),
   }),
-  toolName: 'browser_snapshot',
-  toolParams: () => ({ filename: '<auto>' }),
+  toolName: '',
+  toolParams: () => ({}),
 });
 
 const close = declareCommand({

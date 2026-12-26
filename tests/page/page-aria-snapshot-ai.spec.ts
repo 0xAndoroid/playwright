@@ -609,6 +609,35 @@ it('AR-072 should truncate data url in link', async ({ page }) => {
   expect(snapshot).not.toContain(base64);
 });
 
+it('AR-180 should not include password values', async ({ page }) => {
+  await page.setContent(`
+    <input aria-label=Login value=visible-login>
+    <input type=password aria-label=Password value=main-secret>
+    <label><input type=checkbox> Remember <input type=password value=label-secret></label>
+    <div id=host></div>
+    <iframe srcdoc="<input type=password aria-label=Frame value=frame-secret>"></iframe>
+  `);
+  await page.locator('#host').evaluate(host => {
+    host.attachShadow({ mode: 'open' }).innerHTML = '<input type=password aria-label=Shadow value=shadow-secret>';
+  });
+
+  const snapshot = await snapshotForAI(page);
+  expect(snapshot).toContainYaml(`
+    - generic [active] [ref=e1]:
+      - textbox "Login" [ref=e2]: visible-login
+      - textbox "Password" [ref=e3]
+      - generic [ref=e4]:
+        - checkbox "Remember" [ref=e5]
+        - text: Remember
+        - textbox [ref=e6]
+      - textbox "Shadow" [ref=e8]
+      - iframe [ref=e9]:
+        - /baseURI: about:blank
+        - textbox "Frame" [ref=f1e2]
+  `);
+  expect(snapshot).not.toContain('secret');
+});
+
 it('AR-174 should shorten links without changing their targets in ai mode', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44563' },
 }, async ({ page, server, isAndroid }) => {

@@ -28,13 +28,9 @@ import { connectToBrowserAcrossVersions } from '../utils/connect';
 import { serverRegistry } from '../../serverRegistry';
 import { isExtensionURL, resolveExtensionURL } from './config';
 import { throwIfExecutableMissing } from '../utils/browserErrors';
-// eslint-disable-next-line no-restricted-imports
-import { connectToBrowser } from '../../client/connect';
 
 import type { CLIOptions, FullConfig } from './config';
 import type { ClientInfo } from '../utils/mcp/server';
-// eslint-disable-next-line no-restricted-imports
-import type { Playwright } from '../../client/playwright';
 import type * as playwrightTypes from '../../..';
 import type { BrowserInfo } from '../../serverRegistry';
 
@@ -155,52 +151,29 @@ async function createCDPBrowser(config: FullConfig, clientInfo: ClientInfo): Pro
   return browser;
 }
 
-// `remoteEndpoint` may be a plain URL string or a ConnectOptions object that
-// carries additional fields such as `exposeNetwork`, `headers`, `slowMo`, and
-// `timeout`. Normalize once so every connect deals with a single shape.
-function remoteConnectOptions(config: FullConfig): { endpoint: string, options: playwrightTypes.ConnectOptions } {
-  const remote = config.browser.remoteEndpoint!;
-  // `remoteHeaders` is for back-compat, `remoteEndpoint.headers` takes precedence.
-  // eslint-disable-next-line no-restricted-syntax
-  const remoteHeaders = (config.browser as any).remoteHeaders as Record<string, string> | undefined;
-  if (typeof remote === 'string')
-    return { endpoint: remote, options: { headers: remoteHeaders } };
-  const { endpoint, ...options } = remote;
-  return { endpoint, options: { ...options, headers: { ...remoteHeaders, ...remote.headers } } };
-}
-
 async function createRemoteBrowser(config: FullConfig): Promise<BrowserWithInfo> {
   testDebug('create browser (remote)');
-  const { endpoint, options } = remoteConnectOptions(config);
+  const remote = config.browser.remoteEndpoint!;
+  const endpoint = typeof remote === 'string' ? remote : remote.endpoint;
 
   const descriptor = await serverRegistry.find(endpoint);
-  if (descriptor) {
-    const browser = await connectToBrowserAcrossVersions(descriptor);
-    if (!config.browser.isolated && !browser.contexts().length) {
-      await browser.close().catch(() => {});
-      throw new Error('unable to connect to a browser that does not have any contexts');
-    }
-    return {
-      browser,
-      browserInfo: {
-        guid: descriptor.browser.guid,
-        browserName: descriptor.browser.browserName,
-        launchOptions: descriptor.browser.launchOptions,
-        userDataDir: descriptor.browser.userDataDir
-      },
-      ownership: 'attached'
-    };
+  if (!descriptor)
+    throw new Error(`"${endpoint}" is not a browser bound by this Playwright fork (see "playwright-cli list --all"). Snapshots are produced by the server that owns the browser, and other Playwright builds can include password values in them; connect over CDP or through the extension instead.`);
+  const browser = await connectToBrowserAcrossVersions(descriptor);
+  if (!config.browser.isolated && !browser.contexts().length) {
+    await browser.close().catch(() => {});
+    throw new Error('unable to connect to a browser that does not have any contexts');
   }
-
-  const playwrightObject = playwright as Playwright;
-  // Use connectToBrowser instead of playwright[browserName].connect because we don't have browserName.
-  const browser = await connectToBrowser(playwrightObject, { endpoint, ...options });
-  browser._connectToBrowserType(playwrightObject[browser._browserName], {}, undefined);
-  // A browser started via `launchServer` exposes no contexts until one is
-  // created, so create one when attaching to such a server.
-  if (!browser.contexts().length)
-    await browser.newContext(config.browser.contextOptions);
-  return { browser, browserInfo: { ...browserInfo(browser, config), browserName: browser._browserName }, ownership: 'attached' };
+  return {
+    browser,
+    browserInfo: {
+      guid: descriptor.browser.guid,
+      browserName: descriptor.browser.browserName,
+      launchOptions: descriptor.browser.launchOptions,
+      userDataDir: descriptor.browser.userDataDir
+    },
+    ownership: 'attached'
+  };
 }
 
 async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInfo): Promise<playwrightTypes.Browser> {

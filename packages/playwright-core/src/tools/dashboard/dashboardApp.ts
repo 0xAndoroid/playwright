@@ -216,7 +216,7 @@ export async function syncLocalStorageWithSettings(page: api.Page, appName: stri
 }
 
 function dashboardSocketPath() {
-  return makeSocketPath('dashboard', 'app');
+  return makeSocketPath('dashboard', 'andoroid');
 }
 
 type DashboardOptions = {

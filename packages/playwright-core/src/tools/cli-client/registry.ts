@@ -155,7 +155,8 @@ function computeBaseDaemonDir(): string {
     localCacheDir = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
   if (!localCacheDir)
     throw new Error('Unsupported platform: ' + process.platform);
-  return path.join(localCacheDir, 'ms-playwright', 'daemon');
+  // An upstream daemon can serialize passwords even when its CLI version matches ours.
+  return path.join(localCacheDir, 'ms-playwright', 'daemon-andoroid');
 }
 
 let _baseDaemonDir: string | undefined;
@@ -169,6 +170,8 @@ export function createClientInfo(): ClientInfo {
   const version = process.env.PLAYWRIGHT_CLI_VERSION_FOR_TEST || packageJSON.version;
 
   const hash = crypto.createHash('sha1');
+  // The daemon socket name uses this hash, independently of the registry directory.
+  hash.update('andoroid:');
   hash.update(workspaceDir || packageRoot);
   const workspaceDirHash = hash.digest('hex').substring(0, 16);
 
